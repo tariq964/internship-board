@@ -31,6 +31,7 @@ app.use((req, res, next) => {
   next();
 });
 
+// Security
 app.use(helmet());
 
 app.use(rateLimit({
@@ -55,7 +56,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// Database connection
+// Database
 const dbPath = path.join(__dirname, "internships.db");
 const db = new Database(dbPath);
 
@@ -71,7 +72,7 @@ db.exec(`
   )
 `);
 
-// Seed internships if database is empty
+// Seed internships
 const count = db.prepare(
   "SELECT COUNT(*) AS total FROM internships"
 ).get();
@@ -116,7 +117,7 @@ db.exec(`
   )
 `);
 
-// Error response helper
+// Error helper
 function error(res, status, code, message) {
   return res.status(status).json({
     error: { code, message }
@@ -128,7 +129,7 @@ function validId(value) {
   return /^\d+$/.test(value) && Number(value) > 0;
 }
 
-// Validate internship data
+// Validate internship
 function validate(body) {
   const fields = [
     "title",
@@ -205,7 +206,7 @@ app.get("/api/internships/:id", (req, res) => {
   res.json({ data });
 });
 
-// Create an internship
+// Create internship
 app.post("/api/internships", (req, res) => {
   const message = validate(req.body);
 
@@ -225,7 +226,7 @@ app.post("/api/internships", (req, res) => {
   res.status(201).json({ data });
 });
 
-// Update an internship
+// Update internship
 app.put("/api/internships/:id", (req, res) => {
   if (!validId(req.params.id)) {
     return error(res, 400, "INVALID_ID", "ID must be a positive integer.");
@@ -264,7 +265,7 @@ app.put("/api/internships/:id", (req, res) => {
   res.json({ data });
 });
 
-// Delete an internship
+// Delete internship
 app.delete("/api/internships/:id", (req, res) => {
   if (!validId(req.params.id)) {
     return error(res, 400, "INVALID_ID", "ID must be a positive integer.");
@@ -283,7 +284,7 @@ app.delete("/api/internships/:id", (req, res) => {
   });
 });
 
-// Submit an internship application
+// Submit application
 app.post("/api/applications", (req, res) => {
   const {
     internshipId,
@@ -355,17 +356,6 @@ app.post("/api/applications", (req, res) => {
   });
 });
 
-// TEMPORARY: Count saved applications
-app.get("/api/applications/count", (req, res) => {
-  const result = db.prepare(
-    "SELECT COUNT(*) AS total FROM applications"
-  ).get();
-
-  res.json({
-    total: result.total
-  });
-});
-
 // Handle invalid JSON and other errors
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
@@ -384,10 +374,6 @@ app.use((err, req, res, next) => {
 });
 
 // Start server
-app.listen(PORT, () => {
-  console.log(`Internship Board API running on port ${PORT}`);
-});
-
 app.listen(PORT, () => {
   console.log(`Internship Board API running on port ${PORT}`);
 });
