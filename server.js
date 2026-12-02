@@ -1,11 +1,13 @@
 const express = require("express");
 const Database = require("better-sqlite3");
-const fs = require("fs");
 const path = require("path");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 
 const app = express();
+const PORT = process.env.PORT || 3000;
+
+// CORS
 app.use((req, res, next) => {
   res.header(
     "Access-Control-Allow-Origin",
@@ -28,7 +30,6 @@ app.use((req, res, next) => {
 
   next();
 });
-const PORT = process.env.PORT || 3000;
 
 app.use(helmet());
 
@@ -47,20 +48,18 @@ app.use(rateLimit({
 
 app.use(express.json({ limit: "10kb" }));
 app.use(express.static(__dirname));
+
+// Request logging
 app.use((req, res, next) => {
   console.log(`${new Date().toISOString()} ${req.method} ${req.path}`);
   next();
 });
-app.use((req, res, next) => {
-  console.log(
-    `${new Date().toISOString()} ${req.method} ${req.path}`
-  );
-  next();
-});
 
+// Database connection
 const dbPath = path.join(__dirname, "internships.db");
 const db = new Database(dbPath);
 
+// Create internships table
 db.exec(`
   CREATE TABLE IF NOT EXISTS internships (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,6 +71,7 @@ db.exec(`
   )
 `);
 
+// Seed internships if database is empty
 const count = db.prepare(
   "SELECT COUNT(*) AS total FROM internships"
 ).get();
@@ -100,6 +100,7 @@ if (count.total === 0) {
   seed(internships);
   console.log("Five internships added successfully.");
 }
+
 // Create applications table
 db.exec(`
   CREATE TABLE IF NOT EXISTS applications (
@@ -114,16 +115,20 @@ db.exec(`
       ON DELETE SET NULL
   )
 `);
+
+// Error response helper
 function error(res, status, code, message) {
   return res.status(status).json({
     error: { code, message }
   });
 }
 
+// Validate ID
 function validId(value) {
   return /^\d+$/.test(value) && Number(value) > 0;
 }
 
+// Validate internship data
 function validate(body) {
   const fields = [
     "title",
@@ -147,6 +152,8 @@ function validate(body) {
 }
 
 const fields = "title, company, location, domain, description";
+
+// Health check
 app.get("/health", (req, res) => {
   try {
     db.prepare("SELECT 1").get();
@@ -165,27 +172,14 @@ app.get("/health", (req, res) => {
   }
 });
 
+// API home
 app.get("/", (req, res) => {
-  res.json({ message: "Internship Board API is running." });
+  res.json({
+    message: "Internship Board API is running."
+  });
 });
+
 // List all internships
-app.get("/health", (req, res) => {
-  try {
-    db.prepare("SELECT 1").get();
-
-    res.status(200).json({
-      status: "healthy",
-      database: "connected"
-    });
-  } catch (err) {
-    console.error("Health check failed:", err.message);
-
-    res.status(503).json({
-      status: "unhealthy",
-      database: "unavailable"
-    });
-  }
-});
 app.get("/api/internships", (req, res) => {
   const data = db.prepare(
     "SELECT * FROM internships ORDER BY id"
@@ -193,14 +187,16 @@ app.get("/api/internships", (req, res) => {
 
   res.json({ data });
 });
+
 // Get one internship
 app.get("/api/internships/:id", (req, res) => {
   if (!validId(req.params.id)) {
     return error(res, 400, "INVALID_ID", "ID must be a positive integer.");
   }
 
-  const data = db.prepare("SELECT * FROM internships WHERE id = ?")
-    .get(Number(req.params.id));
+  const data = db.prepare(
+    "SELECT * FROM internships WHERE id = ?"
+  ).get(Number(req.params.id));
 
   if (!data) {
     return error(res, 404, "NOT_FOUND", "Internship not found.");
@@ -212,6 +208,7 @@ app.get("/api/internships/:id", (req, res) => {
 // Create an internship
 app.post("/api/internships", (req, res) => {
   const message = validate(req.body);
+
   if (message) {
     return error(res, 400, "VALIDATION_ERROR", message);
   }
@@ -221,8 +218,9 @@ app.post("/api/internships", (req, res) => {
     VALUES (@title, @company, @location, @domain, @description)
   `).run(req.body);
 
-  const data = db.prepare("SELECT * FROM internships WHERE id = ?")
-    .get(result.lastInsertRowid);
+  const data = db.prepare(
+    "SELECT * FROM internships WHERE id = ?"
+  ).get(result.lastInsertRowid);
 
   res.status(201).json({ data });
 });
@@ -234,12 +232,16 @@ app.put("/api/internships/:id", (req, res) => {
   }
 
   const message = validate(req.body);
+
   if (message) {
     return error(res, 400, "VALIDATION_ERROR", message);
   }
 
   const id = Number(req.params.id);
-  const existing = db.prepare("SELECT id FROM internships WHERE id = ?").get(id);
+
+  const existing = db.prepare(
+    "SELECT id FROM internships WHERE id = ?"
+  ).get(id);
 
   if (!existing) {
     return error(res, 404, "NOT_FOUND", "Internship not found.");
@@ -255,7 +257,10 @@ app.put("/api/internships/:id", (req, res) => {
     WHERE id = @id
   `).run({ ...req.body, id });
 
-  const data = db.prepare("SELECT * FROM internships WHERE id = ?").get(id);
+  const data = db.prepare(
+    "SELECT * FROM internships WHERE id = ?"
+  ).get(id);
+
   res.json({ data });
 });
 
@@ -265,15 +270,19 @@ app.delete("/api/internships/:id", (req, res) => {
     return error(res, 400, "INVALID_ID", "ID must be a positive integer.");
   }
 
-  const result = db.prepare("DELETE FROM internships WHERE id = ?")
-    .run(Number(req.params.id));
+  const result = db.prepare(
+    "DELETE FROM internships WHERE id = ?"
+  ).run(Number(req.params.id));
 
   if (result.changes === 0) {
     return error(res, 404, "NOT_FOUND", "Internship not found.");
   }
 
-  res.json({ message: "Internship deleted successfully." });
+  res.json({
+    message: "Internship deleted successfully."
+  });
 });
+
 // Submit an internship application
 app.post("/api/applications", (req, res) => {
   const {
@@ -345,14 +354,38 @@ app.post("/api/applications", (req, res) => {
     applicationId: result.lastInsertRowid
   });
 });
-// Handle invalid JSON and other errors consistently
+
+// TEMPORARY: Count saved applications
+app.get("/api/applications/count", (req, res) => {
+  const result = db.prepare(
+    "SELECT COUNT(*) AS total FROM applications"
+  ).get();
+
+  res.json({
+    total: result.total
+  });
+});
+
+// Handle invalid JSON and other errors
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
-    return error(res, 400, "INVALID_JSON", "Request body contains invalid JSON.");
+    return error(
+      res, 400, "INVALID_JSON",
+      "Request body contains invalid JSON."
+    );
   }
 
   console.error(err);
-  return error(res, 500, "INTERNAL_ERROR", "An unexpected error occurred.");
+
+  return error(
+    res, 500, "INTERNAL_ERROR",
+    "An unexpected error occurred."
+  );
+});
+
+// Start server
+app.listen(PORT, () => {
+  console.log(`Internship Board API running on port ${PORT}`);
 });
 
 app.listen(PORT, () => {
