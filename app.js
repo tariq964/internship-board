@@ -2,12 +2,16 @@ const cards = document.getElementById("cards");
 const search = document.getElementById("search");
 const domain = document.getElementById("domain");
 const message = document.getElementById("message");
+const internshipSelect = document.getElementById("internship");
+const retry = document.getElementById("retry");
 
 let internships = [];
 
 async function loadInternships() {
   message.textContent = "Loading internships...";
   cards.replaceChildren();
+  internshipSelect.disabled = true;
+  retry.hidden = true;
 
   try {
     const response = await fetch(
@@ -19,41 +23,52 @@ async function loadInternships() {
     }
 
     const result = await response.json();
-    internships = result.data || [];
+    internships = Array.isArray(result.data) ? result.data : [];
 
-    // Find the internship selection dropdown
-    const internshipSelect =
-      document.getElementById("internship") ||
-      Array.from(document.querySelectorAll("select")).find(select =>
-        Array.from(select.options).some(option =>
-          option.textContent.trim().toLowerCase() === "select an internship"
-        )
-      );
+    // Populate internship dropdown
+    internshipSelect.replaceChildren();
 
-    // Add internships to the dropdown
-    if (internshipSelect) {
-      internshipSelect.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Select an internship";
+    internshipSelect.appendChild(placeholder);
 
-      const placeholder = document.createElement("option");
-      placeholder.value = "";
-      placeholder.textContent = "Select an internship";
-      internshipSelect.appendChild(placeholder);
+    internships.forEach(item => {
+      const option = document.createElement("option");
+      option.value = String(item.id);
+      option.textContent = `${item.title} - ${item.company}`;
+      internshipSelect.appendChild(option);
+    });
 
-      internships.forEach(item => {
-        const option = document.createElement("option");
-        option.value = item.id;
-        option.textContent = `${item.title} - ${item.company}`;
-        internshipSelect.appendChild(option);
-      });
-    }
+    internshipSelect.disabled = false;
+
+    // Populate domain filter
+    domain.replaceChildren();
+
+    const allOption = document.createElement("option");
+    allOption.value = "all";
+    allOption.textContent = "All domains";
+    domain.appendChild(allOption);
+
+    const domains = [...new Set(
+      internships.map(item => item.domain)
+    )];
+
+    domains.forEach(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      domain.appendChild(option);
+    });
 
     render();
 
   } catch (err) {
-    console.error(err);
+    console.error("Loading error:", err);
     message.textContent =
       "Could not load internships. Please try again.";
     cards.replaceChildren();
+    retry.hidden = false;
   }
 }
 
@@ -64,9 +79,12 @@ function render() {
   const results = internships.filter(item =>
     (selected === "all" ||
       item.domain.toLowerCase() === selected.toLowerCase()) &&
-    (item.title + " " + item.company + " " +
-      item.domain + " " + item.location)
-      .toLowerCase().includes(term)
+    (
+      item.title + " " +
+      item.company + " " +
+      item.domain + " " +
+      item.location
+    ).toLowerCase().includes(term)
   );
 
   cards.replaceChildren();
@@ -102,5 +120,6 @@ function render() {
 
 search.addEventListener("input", render);
 domain.addEventListener("change", render);
+retry.addEventListener("click", loadInternships);
 
 loadInternships();
