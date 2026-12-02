@@ -10,7 +10,7 @@ const cards = document.getElementById("cards");
       cards.replaceChildren();
 
       try {
-        const response = await fetch("/api/internships");
+      const response = await fetch("https://internship-board-5rro.onrender.com/api/internships");
 
         if (!response.ok) {
           throw new Error("Failed to load internships.");
