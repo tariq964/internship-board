@@ -1,4 +1,4 @@
-cconst cards = document.getElementById("cards");
+const cards = document.getElementById("cards");
 const search = document.getElementById("search");
 const domain = document.getElementById("domain");
 const message = document.getElementById("message");
