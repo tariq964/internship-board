@@ -100,7 +100,20 @@ if (count.total === 0) {
   seed(internships);
   console.log("Five internships added successfully.");
 }
-
+// Create applications table
+db.exec(`
+  CREATE TABLE IF NOT EXISTS applications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    internship_id INTEGER,
+    applicant_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    cover_letter TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (internship_id)
+      REFERENCES internships(id)
+      ON DELETE SET NULL
+  )
+`);
 function error(res, status, code, message) {
   return res.status(status).json({
     error: { code, message }
@@ -261,7 +274,77 @@ app.delete("/api/internships/:id", (req, res) => {
 
   res.json({ message: "Internship deleted successfully." });
 });
+// Submit an internship application
+app.post("/api/applications", (req, res) => {
+  const {
+    internshipId,
+    applicantName,
+    email,
+    coverLetter
+  } = req.body || {};
 
+  if (!Number.isInteger(Number(internshipId)) ||
+      Number(internshipId) <= 0) {
+    return error(
+      res, 400, "VALIDATION_ERROR",
+      "Please select a valid internship."
+    );
+  }
+
+  if (typeof applicantName !== "string" ||
+      applicantName.trim().length < 2 ||
+      applicantName.trim().length > 100) {
+    return error(
+      res, 400, "VALIDATION_ERROR",
+      "Name must be between 2 and 100 characters."
+    );
+  }
+
+  if (typeof email !== "string" ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    return error(
+      res, 400, "VALIDATION_ERROR",
+      "Please enter a valid email address."
+    );
+  }
+
+  if (typeof coverLetter !== "string" ||
+      coverLetter.trim().length < 20 ||
+      coverLetter.trim().length > 2000) {
+    return error(
+      res, 400, "VALIDATION_ERROR",
+      "Cover letter must be between 20 and 2000 characters."
+    );
+  }
+
+  const internship = db.prepare(
+    "SELECT id FROM internships WHERE id = ?"
+  ).get(Number(internshipId));
+
+  if (!internship) {
+    return error(
+      res, 404, "NOT_FOUND",
+      "Selected internship was not found."
+    );
+  }
+
+  const result = db.prepare(`
+    INSERT INTO applications
+    (internship_id, applicant_name, email, cover_letter)
+    VALUES (?, ?, ?, ?)
+  `).run(
+    Number(internshipId),
+    applicantName.trim(),
+    email.trim().toLowerCase(),
+    coverLetter.trim()
+  );
+
+  res.status(201).json({
+    message: "Application submitted successfully.",
+    applicationId: result.lastInsertRowid
+  });
+});
 // Handle invalid JSON and other errors consistently
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
