@@ -1,9 +1,18 @@
-const cards = document.getElementById("cards");
+cconst cards = document.getElementById("cards");
 const search = document.getElementById("search");
 const domain = document.getElementById("domain");
 const message = document.getElementById("message");
 const internshipSelect = document.getElementById("internship");
 const retry = document.getElementById("retry");
+
+const applicationForm = document.getElementById("applicationForm");
+const applicantName = document.getElementById("applicantName");
+const email = document.getElementById("email");
+const coverLetter = document.getElementById("coverLetter");
+const formMessage = document.getElementById("formMessage");
+const submitButton = document.getElementById("submitButton");
+
+const API_URL = "https://internship-board-5rro.onrender.com";
 
 let internships = [];
 
@@ -14,9 +23,7 @@ async function loadInternships() {
   retry.hidden = true;
 
   try {
-    const response = await fetch(
-      "https://internship-board-5rro.onrender.com/api/internships"
-    );
+    const response = await fetch(`${API_URL}/api/internships`);
 
     if (!response.ok) {
       throw new Error("Failed to load internships.");
@@ -25,7 +32,6 @@ async function loadInternships() {
     const result = await response.json();
     internships = Array.isArray(result.data) ? result.data : [];
 
-    // Populate internship dropdown
     internshipSelect.replaceChildren();
 
     const placeholder = document.createElement("option");
@@ -42,7 +48,6 @@ async function loadInternships() {
 
     internshipSelect.disabled = false;
 
-    // Populate domain filter
     domain.replaceChildren();
 
     const allOption = document.createElement("option");
@@ -117,6 +122,56 @@ function render() {
     cards.appendChild(card);
   });
 }
+
+// Submit application
+applicationForm.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  formMessage.textContent = "";
+  submitButton.disabled = true;
+  submitButton.textContent = "Submitting...";
+
+  const application = {
+    internshipId: Number(internshipSelect.value),
+    applicantName: applicantName.value.trim(),
+    email: email.value.trim(),
+    coverLetter: coverLetter.value.trim()
+  };
+
+  try {
+    const response = await fetch(`${API_URL}/api/applications`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(application)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.error?.message || "Could not submit application."
+      );
+    }
+
+    formMessage.textContent =
+      "Your application was submitted successfully!";
+
+    formMessage.style.color = "green";
+    applicationForm.reset();
+
+  } catch (err) {
+    console.error("Application error:", err);
+    formMessage.textContent =
+      err.message || "Something went wrong. Please try again.";
+    formMessage.style.color = "red";
+
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "Submit application";
+  }
+});
 
 search.addEventListener("input", render);
 domain.addEventListener("change", render);
